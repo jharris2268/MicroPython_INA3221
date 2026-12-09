@@ -1,1 +1,1 @@
-# empty by design
+from .ina3221 import *
