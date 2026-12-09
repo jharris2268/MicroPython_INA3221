@@ -159,16 +159,16 @@ class INA3221:
 
     def write(self, reg, value):
         """Write value in device register"""
-        seq = bytearray([reg, (value >> 8) & 0xFF, value & 0xFF])
-        self.i2c_device.write(seq)
+        self.i2c_device.writeto(self.i2c_addr, bytearray([reg, value >> 8, value&0xff]))
+        
+        
 
     def read(self, reg):
         """Return value from device register"""
-        buf = bytearray(3)
-        buf[0] = reg
-        self.write_then_readinto(buf, buf, out_end=1, in_start=1)
-        value = (buf[1] << 8) | (buf[2])
-        return value
+        self.i2c_device.writeto(self.i2c_addr, bytearray([reg]))
+        high,low = self.i2c_device.readfrom(self.i2c_addr, 2)
+        return (high <<8) | low
+        
 
     def update(self, reg, mask, value):
         """Read-modify-write value in register"""
@@ -177,78 +177,7 @@ class INA3221:
         value &= mask
         self.write(reg, regvalue | value)
 
-    def writeto_then_readfrom(
-        self,
-        address,
-        buffer_out,
-        buffer_in,
-        *,
-        out_start=0,
-        out_end=None,
-        in_start=0,
-        in_end=None,
-        stop=False
-    ):
-        """Write data from buffer_out to an address and then
-        read data from an address and into buffer_in
-        """
-        if out_end:
-            self.i2c_device.writeto(address, buffer_out[out_start:out_end], stop)
-        else:
-            self.i2c_device.writeto(address, buffer_out[out_start:], stop)
-
-        if not in_end:
-            in_end = len(buffer_in)
-        read_buffer = memoryview(buffer_in)[in_start:in_end]
-        self.i2c_device.readfrom_into(address, read_buffer, stop)
-        
-
-    def write_then_readinto(
-        self,
-        out_buffer,
-        in_buffer,
-        *,
-        out_start=0,
-        out_end=None,
-        in_start=0,
-        in_end=None
-    ):
-        """
-        Write the bytes from ``out_buffer`` to the device, then immediately
-        reads into ``in_buffer`` from the device. The number of bytes read
-        will be the length of ``in_buffer``.
-
-        If ``out_start`` or ``out_end`` is provided, then the output buffer
-        will be sliced as if ``out_buffer[out_start:out_end]``. This will
-        not cause an allocation like ``buffer[out_start:out_end]`` will so
-        it saves memory.
-
-        If ``in_start`` or ``in_end`` is provided, then the input buffer
-        will be sliced as if ``in_buffer[in_start:in_end]``. This will not
-        cause an allocation like ``in_buffer[in_start:in_end]`` will so
-        it saves memory.
-
-        :param bytearray out_buffer: buffer containing the bytes to write
-        :param bytearray in_buffer: buffer containing the bytes to read into
-        :param int out_start: Index to start writing from
-        :param int out_end: Index to read up to but not include; if None, use ``len(out_buffer)``
-        :param int in_start: Index to start writing at
-        :param int in_end: Index to write up to but not include; if None, use ``len(in_buffer)``
-        """
-        if out_end is None:
-            out_end = len(out_buffer)
-        if in_end is None:
-            in_end = len(in_buffer)
-
-        self.writeto_then_readfrom(
-            self.i2c_addr,
-            out_buffer,
-            in_buffer,
-            out_start=out_start,
-            out_end=out_end,
-            in_start=in_start,
-            in_end=in_end,
-        )
+    
 
 
     def __init__(self, i2c_instance, i2c_addr = _DEFAULT_ADDRESS, shunt_resistor = (0.1, 0.1, 0.1)):
